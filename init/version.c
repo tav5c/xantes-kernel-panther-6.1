@@ -36,7 +36,7 @@ early_param("hostname", early_hostname);
 const char linux_proc_banner[] =
 	"%s version %s"
 	" (" LINUX_COMPILE_BY "@" LINUX_COMPILE_HOST ")"
-	" (" LINUX_COMPILER ") %s\n";
+	" (" LINUX_COMPILER ") %s (Sultan-sauce: KSU-Next 3.4.2 + SUSFS v2.3.0 + BBRv3 + IPSet + Mountify)\n";
 
 BUILD_SALT;
 BUILD_LTO_INFO;
