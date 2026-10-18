@@ -368,7 +368,6 @@ int pps_register_cdev(struct pps_device *pps)
 			       pps->info.name);
 			err = -EBUSY;
 		}
-		kfree(pps);
 		goto out_unlock;
 	}
 	pps->id = err;
@@ -390,7 +389,10 @@ int pps_register_cdev(struct pps_device *pps)
 	if (IS_ERR(pps->dev)) {
 		err = PTR_ERR(pps->dev);
 		goto del_cdev;
+	}
 
+	/* Override the release function with our own */
+	pps->dev->release = pps_device_destruct;
 
 	pr_debug("source %s got cdev (%d:%d)\n", pps->info.name,
 			MAJOR(pps_devt), pps->id);
