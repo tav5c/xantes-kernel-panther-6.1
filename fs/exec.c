@@ -1954,6 +1954,11 @@ extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
 				void *envp, int *flags);
 extern int ksu_handle_post_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
 				void *envp, int *flags, int *retval);
+/* KernelSU-Next v3.4.2 ships no preinit implementation (there is no preinit/
+ * directory), but the SUSFS execve hooks call it unconditionally. Disable the
+ * feature here rather than link against symbols that do not exist. */
+#define KSU_NO_PREINIT 1
+
 #ifndef KSU_NO_PREINIT
 extern int ksu_setup_preinit_file(struct filename **filename_ptr, struct user_arg_ptr *argv_user);
 extern int ksu_preinit_handle_post_execveat(int *fd, struct filename **filename_ptr,
