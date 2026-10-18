@@ -2180,8 +2180,8 @@ static int bpf_check_tail_call(const struct bpf_prog *fp)
 			goto out;
 		}
 	}
-err:
-	spin_unlock(&map->owner_lock);
+out:
+	mutex_unlock(&aux->used_maps_mutex);
 	return ret;
 }
 
