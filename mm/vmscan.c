@@ -7959,8 +7959,17 @@ static int kshrinkd(void *pgdat)
 
 		/* Shrink slabs on both kswapd and direct reclaimers' behalf */
 		while (1) {
-			struct mem_cgroup *memcg = NULL;
+			struct mem_cgroup *memcg;
 
+			/*
+			 * Start at the root memcg. mem_cgroup_iter() returns the
+			 * root on its first step (and NULL when memcg is
+			 * disabled), which shrink_slab() treats as global slab
+			 * reclaim. Starting from a bare NULL instead made the
+			 * first shrink_slab() call take the memcg-only branch and
+			 * dereference NULL in shrink_slab_memcg().
+			 */
+			memcg = mem_cgroup_iter(NULL, NULL, NULL);
 			do {
 				shrink_slab(GFP_KERNEL, p->node_id, memcg, pri);
 			} while ((memcg = mem_cgroup_iter(NULL, memcg, NULL)));
