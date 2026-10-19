@@ -214,6 +214,13 @@ static LIST_HEAD(shrinker_list);
 static DEFINE_SPINLOCK(shrinker_lock);
 static DEFINE_RWLOCK(shrinker_rwlock);
 
+/*
+ * Serializes shrinker_info/idr updates. Kept separate from shrinker_rwlock,
+ * which Sultan's rework uses for the shrinker list itself; the two nest
+ * rwsem -> rwlock and never the other way round.
+ */
+static __maybe_unused DECLARE_RWSEM(shrinker_rwsem);
+
 #ifdef CONFIG_MEMCG
 static int shrinker_nr_max;
 
@@ -778,7 +785,12 @@ void unregister_shrinker(struct shrinker *shrinker)
 	 * Wait until the shrinker is no longer in use (shrinker->del_rwsem)
 	 * Wait until shrinkers are no longer being added (shrinker_lock)
 	 * Wait until the shrinker list is no longer in use (shrinker_rwlock)
+	 *
+	 * shrinker_rwsem comes first: the memcg idr must not be updated while
+	 * shrink_slab_memcg() is walking it, and taking it outside the rwlock
+	 * keeps the sleepable lock from nesting inside a spinlock.
 	 */
+	down_write(&shrinker_rwsem);
 	down_write(&shrinker->del_rwsem);
 	spin_lock(&shrinker_lock);
 	write_lock(&shrinker_rwlock);
@@ -790,6 +802,7 @@ void unregister_shrinker(struct shrinker *shrinker)
 	write_unlock(&shrinker_rwlock);
 	spin_unlock(&shrinker_lock);
 	up_write(&shrinker->del_rwsem);
+	up_write(&shrinker_rwsem);
 
 	debugfs_remove_recursive(debugfs_entry);
 
@@ -809,8 +822,8 @@ EXPORT_SYMBOL(unregister_shrinker);
  */
 void synchronize_shrinkers(void)
 {
-	down_write(&shrinker_rwsem);
-	up_write(&shrinker_rwsem);
+	write_lock(&shrinker_rwlock);
+	write_unlock(&shrinker_rwlock);
 }
 EXPORT_SYMBOL(synchronize_shrinkers);
 #endif
