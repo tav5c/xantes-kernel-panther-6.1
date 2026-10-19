@@ -26,4 +26,6 @@ ssize_t get_rel_offset(uintptr_t addr);
 
 int read_build_id(const char *path, char *build_id, size_t size);
 
+int read_build_id(const char *path, char *build_id, size_t size);
+
 #endif
