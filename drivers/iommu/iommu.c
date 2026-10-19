@@ -2828,6 +2828,10 @@ static int iommu_change_dev_def_domain(struct iommu_group *group,
 	int ret, dev_def_dom;
 	struct device *dev;
 
+	if (IS_ENABLED(CONFIG_X86))
+		return ERR_PTR(-EOPNOTSUPP);
+
+	/* Ensure device count and domain don't change while we're binding */
 	mutex_lock(&group->mutex);
 
 	if (group->default_domain != group->domain) {
