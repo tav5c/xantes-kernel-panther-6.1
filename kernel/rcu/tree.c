@@ -1605,6 +1605,13 @@ static noinline_for_stack bool rcu_gp_init(void)
 	if (IS_ENABLED(CONFIG_RCU_STRICT_GRACE_PERIOD))
 		on_each_cpu(rcu_strict_gp_boundary, NULL, 0);
 
+	/*
+	 * Report a quiescent state for the CPU running the grace-period
+	 * kthread immediately: entering rcu_gp_init() guarantees that this
+	 * CPU is not in an RCU read-side critical section.
+	 */
+	rcu_qs();
+
 	return true;
 }
 
