@@ -274,15 +274,21 @@ static inline void flush_tlb_mm(struct mm_struct *mm)
 	__tlbi_sync_s1ish();
 }
 
-static inline void flush_tlb_page_nosync(struct vm_area_struct *vma,
-					 unsigned long uaddr)
+static inline void __flush_tlb_page_nosync(struct mm_struct *mm,
+					   unsigned long uaddr)
 {
 	unsigned long addr;
 
 	dsb(ishst);
-	addr = __TLBI_VADDR(uaddr, ASID(vma->vm_mm));
+	addr = __TLBI_VADDR(uaddr, ASID(mm));
 	__tlbi(vale1is, addr);
 	__tlbi_user(vale1is, addr);
+}
+
+static inline void flush_tlb_page_nosync(struct vm_area_struct *vma,
+					 unsigned long uaddr)
+{
+	__flush_tlb_page_nosync(vma->vm_mm, uaddr);
 }
 
 static inline void flush_tlb_page(struct vm_area_struct *vma,
@@ -290,6 +296,35 @@ static inline void flush_tlb_page(struct vm_area_struct *vma,
 {
 	flush_tlb_page_nosync(vma, uaddr);
 	__tlbi_sync_s1ish();
+}
+
+/*
+ * Batched / deferred TLB shootdown. The first stage only issues the broadcast
+ * TLBI without waiting for it to complete; the dsb(ish) in
+ * arch_tlbbatch_flush() is the single synchronisation point for the whole
+ * batch. __tlbi_sync_s1ish() already carries the ARM64_WORKAROUND_REPEAT_TLBI
+ * erratum handling, so there is nothing to defer around here.
+ */
+static inline bool arch_tlbbatch_should_defer(struct mm_struct *mm)
+{
+	return true;
+}
+
+static inline void arch_tlbbatch_add_pending(struct arch_tlbflush_unmap_batch *batch,
+					     struct mm_struct *mm,
+					     unsigned long uaddr)
+{
+	__flush_tlb_page_nosync(mm, uaddr);
+}
+
+static inline void arch_flush_tlb_batched_pending(struct mm_struct *mm)
+{
+	dsb(ish);
+}
+
+static inline void arch_tlbbatch_flush(struct arch_tlbflush_unmap_batch *batch)
+{
+	dsb(ish);
 }
 
 /*
