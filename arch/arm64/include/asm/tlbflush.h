@@ -298,6 +298,7 @@ static inline void flush_tlb_page(struct vm_area_struct *vma,
 	__tlbi_sync_s1ish();
 }
 
+#ifdef CONFIG_ARCH_WANT_BATCHED_UNMAP_TLB_FLUSH
 /*
  * Batched / deferred TLB shootdown. The first stage only issues the broadcast
  * TLBI without waiting for it to complete; the dsb(ish) in
@@ -326,6 +327,8 @@ static inline void arch_tlbbatch_flush(struct arch_tlbflush_unmap_batch *batch)
 {
 	dsb(ish);
 }
+
+#endif /* CONFIG_ARCH_WANT_BATCHED_UNMAP_TLB_FLUSH */
 
 /*
  * This is meant to avoid soft lock-ups on large TLB flushing ranges and not
