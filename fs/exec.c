@@ -1951,14 +1951,24 @@ out_unmark:
 	return retval;
 }
 
+/* The KSU hooks are called on the exec/stat/open fast paths. Ask the
+ * compiler to inline them where it can; GCC rejects the clang attribute,
+ * and this tree builds with GCC, so keep it behind a clang guard.
+ */
+#if defined(__clang__)
+#define KSU_HOOK_INLINE [[clang::always_inline]]
+#else
+#define KSU_HOOK_INLINE
+#endif
+
 #ifdef CONFIG_KSU_SUSFS
 extern struct static_key_true ksu_su_compat_enabled;
 extern struct static_key_true susfs_is_sdcard_android_data_not_decrypted;
-extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv,
+KSU_HOOK_INLINE extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv,
 			void *envp, int *flags);
-extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
+KSU_HOOK_INLINE extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
 				void *envp, int *flags);
-extern int ksu_handle_post_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
+KSU_HOOK_INLINE extern int ksu_handle_post_execveat_sucompat(int *fd, struct filename **filename_ptr, void *argv,
 				void *envp, int *flags, int *retval);
 /* KernelSU-Next v3.4.2 ships no preinit implementation (there is no preinit/
  * directory), but the SUSFS execve hooks call it unconditionally. Disable the

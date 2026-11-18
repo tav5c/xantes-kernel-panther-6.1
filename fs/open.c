@@ -421,10 +421,20 @@ static const struct cred *access_override_creds(void)
 	return old_cred;
 }
 
+/* The KSU hooks are called on the exec/stat/open fast paths. Ask the
+ * compiler to inline them where it can; GCC rejects the clang attribute,
+ * and this tree builds with GCC, so keep it behind a clang guard.
+ */
+#if defined(__clang__)
+#define KSU_HOOK_INLINE [[clang::always_inline]]
+#else
+#define KSU_HOOK_INLINE
+#endif
+
 #ifdef CONFIG_KSU_SUSFS
 extern struct static_key_true ksu_su_compat_enabled;
 extern bool __ksu_is_allow_uid_for_current(uid_t uid);
-extern int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode, int *__unused_flags);
+KSU_HOOK_INLINE extern int ksu_handle_faccessat(int *dfd, struct filename **filename, int *mode, int *__unused_flags);
 #endif
 
 static long do_faccessat(int dfd, const char __user *filename, int mode, int flags)

@@ -28,12 +28,22 @@
 #include "internal.h"
 #include "mount.h"
 
+/* The KSU hooks are called on the exec/stat/open fast paths. Ask the
+ * compiler to inline them where it can; GCC rejects the clang attribute,
+ * and this tree builds with GCC, so keep it behind a clang guard.
+ */
+#if defined(__clang__)
+#define KSU_HOOK_INLINE [[clang::always_inline]]
+#else
+#define KSU_HOOK_INLINE
+#endif
+
 #ifdef CONFIG_KSU_SUSFS
 extern struct static_key_true ksu_is_init_rc_hook_enabled;
-extern void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr);
+KSU_HOOK_INLINE extern void ksu_handle_vfs_fstat(int fd, loff_t *kstat_size_ptr);
 extern struct static_key_true ksu_su_compat_enabled;
 extern bool __ksu_is_allow_uid_for_current(uid_t uid);
-extern int ksu_handle_stat(int *dfd, struct filename **filename, int *flags);
+KSU_HOOK_INLINE extern int ksu_handle_stat(int *dfd, struct filename **filename, int *flags);
 #endif // #ifdef CONFIG_KSU_SUSFS
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
 extern bool susfs_is_inode_sus_kstat(struct inode *inode, bool *out_is_fuse);
