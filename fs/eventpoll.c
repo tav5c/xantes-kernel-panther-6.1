@@ -721,9 +721,11 @@ static void ep_free(struct eventpoll *ep)
  * while running concurrently with eventpoll_release_file().
  * Returns true if the eventpoll can be disposed.
  */
+static struct file *epi_fget(const struct epitem *epi);
+
 static bool __ep_remove(struct eventpoll *ep, struct epitem *epi, bool force)
 {
-	struct file *file = epi->ffd.file;
+	struct file *file;
 	struct epitems_head *to_free;
 	struct hlist_head *head;
 
@@ -734,15 +736,34 @@ static bool __ep_remove(struct eventpoll *ep, struct epitem *epi, bool force)
 	 */
 	ep_unregister_pollwait(ep, epi);
 
+	/*
+	 * Pin the file before touching f_ep. Without the pin a concurrent
+	 * __fput() can take the eventpoll_release() fastpath, see the cleared
+	 * f_ep, and free the watched file (and its struct eventpoll) while this
+	 * function still uses both. When the pin fails the file has already
+	 * reached refcount zero, its __fput() is in flight and will clean this
+	 * epi up through eventpoll_release_file(), so bail out before clearing
+	 * f_ep.
+	 */
+	file = epi_fget(epi);
+	if (!file)
+		return false;
+
 	/* Remove the current item from the list of epoll hooks */
 	spin_lock(&file->f_lock);
 	if (epi->dying && !force) {
 		spin_unlock(&file->f_lock);
+		fput(file);
 		return false;
 	}
 
 	to_free = NULL;
 	head = file->f_ep;
+	if (!head) {
+		spin_unlock(&file->f_lock);
+		fput(file);
+		return false;
+	}
 	if (head->first == &epi->fllink && !epi->fllink.next) {
 		/* See eventpoll_release() for details. */
 		WRITE_ONCE(file->f_ep, NULL);
@@ -755,6 +776,7 @@ static bool __ep_remove(struct eventpoll *ep, struct epitem *epi, bool force)
 	}
 	hlist_del_rcu(&epi->fllink);
 	spin_unlock(&file->f_lock);
+	fput(file);
 	free_ephead(to_free);
 
 	rb_erase_cached(&epi->rbn, &ep->rbr);
