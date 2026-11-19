@@ -19,6 +19,10 @@
 #include "tcpci_max77759.h"
 #include "google_tcpci_shim.h"
 
+#if IS_ENABLED(CONFIG_FORCE_FAST_CHARGE)
+extern bool force_fast_charge;
+#endif
+
 struct bc12_update {
 	struct work_struct bc12_work;
 	u8 vendor_alert1_status;
@@ -102,8 +106,18 @@ static void vendor_bc12_alert(struct work_struct *work)
 			logbuffer_log(plat->log, "BC12: nothing attached");
 			break;
 		case CHGTYP_SDP:
+#if IS_ENABLED(CONFIG_FORCE_FAST_CHARGE)
+			if (force_fast_charge) {
+				bc12->usb_type = POWER_SUPPLY_USB_TYPE_CDP;
+				logbuffer_log(plat->log, "BC12: SDP forced to CDP");
+			} else {
+				bc12->usb_type = POWER_SUPPLY_USB_TYPE_SDP;
+				logbuffer_log(plat->log, "BC12: SDP detected");
+			}
+#else
 			bc12->usb_type = POWER_SUPPLY_USB_TYPE_SDP;
 			logbuffer_log(plat->log, "BC12: SDP detected");
+#endif
 			break;
 		case CHGTYP_CDP:
 			bc12->usb_type = POWER_SUPPLY_USB_TYPE_CDP;

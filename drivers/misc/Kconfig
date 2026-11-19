@@ -523,4 +523,13 @@ source "drivers/misc/habanalabs/Kconfig"
 source "drivers/misc/uacce/Kconfig"
 source "drivers/misc/pvpanic/Kconfig"
 source "drivers/misc/mchp_pci1xxxx/Kconfig"
+
+config FORCE_FAST_CHARGE
+	bool "Force faster charge rate for USB"
+	default y
+	help
+	  Expose /sys/kernel/fast_charge/force_fast_charge. When set, an SDP
+	  charger is reported as CDP so the charger IC allows the higher SDP
+	  current limit. USB-PD and PPS negotiation are untouched.
+
 endmenu
