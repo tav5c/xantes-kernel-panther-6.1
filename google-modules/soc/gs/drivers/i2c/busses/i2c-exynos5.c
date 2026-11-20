@@ -1077,10 +1077,11 @@ static int exynos5_i2c_xfer(struct i2c_adapter *adap,
 #ifdef CONFIG_PM
 	if (clk_ret < 0) {
 		/*
-		 * Resume failed, so this port never enabled its clock.
-		 * Dropping the enable count here would underflow it and trip
-		 * clk_disable()'s WARN on the next runtime suspend.
+		 * Resume failed, but the fallback above enabled the clock
+		 * directly, so balance that count here. runtime_resumed stays
+		 * 0, which keeps runtime suspend from touching the clock.
 		 */
+		clk_disable(i2c->clk);
 		exynos_update_ip_idle_status(i2c->idle_ip_index, 1);
 	} else {
 		pm_runtime_mark_last_busy(i2c->dev);
